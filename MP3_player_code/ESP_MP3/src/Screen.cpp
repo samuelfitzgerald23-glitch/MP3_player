@@ -1,4 +1,4 @@
-#include "OLED.h"
+#include "Screen.h"
 
 #define USE_SH1106 1
 

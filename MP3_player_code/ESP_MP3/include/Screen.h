@@ -1,5 +1,5 @@
-#ifndef OLED_H
-#define OLED_H
+#ifndef SCREEN_H
+#define SCREEN_H
 
 #include <Arduino.h>
 #include <U8g2lib.h>
@@ -31,4 +31,4 @@ class OLED_Screen {
     
 };
 
-#endif // OLED_H
+#endif // SCREEN_H
