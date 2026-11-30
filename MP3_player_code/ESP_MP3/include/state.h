@@ -258,7 +258,7 @@ class State_volume : public State {
 class State_tester : public State {
     public:
         void handle_push() override {
-            context_->audio()->set_req(IDLE);
+            context_->audio()->set_req(STOP);
             context_->transition_to(new State_Settings);
             return;
         };

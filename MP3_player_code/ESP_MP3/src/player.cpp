@@ -55,7 +55,7 @@ bool player::playerStart(const char* path, audio_t audio) {
     }
 
     if (!decoder->begin(track, i2s)) {
-        Serial.println("Decoder failed to initialise");
+        Serial.println("Decoder failed to start");
         cleanUpTrack();
         paused = 1;
         return false;
@@ -76,7 +76,7 @@ void player::stopPlaying() {
     }
     #elif USE_TLV320DAC3100
     if (decoder) decoder->stop();
-        cleanUpTrack();
+    cleanUpTrack();
     #endif
 }
 

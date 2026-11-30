@@ -157,7 +157,7 @@ class AudioFileSourceSdFat : public AudioFileSource {
             int n = file.read(data, len);
             if (n < 0) {
                 Serial.printf("SD read error at %lu: 0x%02X,0x%02X\n", (unsigned long)pos,
-                            getSD()->card()->errorCode(), getSD()->card()->errorData());
+                            getSD()->card()->errorCode(), (unsigned int)getSD()->card()->errorData());
                 return 0;                         // the decoder treats this as end of file
             }
             return n;
@@ -205,7 +205,7 @@ class player {
         AudioFileSourceSdFat *track = nullptr;
         AudioGenerator *decoder = nullptr;
 
-        AudioFileSourceID3 *id3 = nullptr;
+        //AudioFileSourceID3 *id3 = nullptr;
 
         void sineTest() {
             static int16_t buf[256 * 2];
@@ -230,9 +230,8 @@ class player {
                 delete decoder;
                 decoder = nullptr;
             }
-            if(id3) {
-                delete id3;
-                id3 = nullptr;
+            if (i2s) {
+                i2s->stop();
             }
             if(track) {
                 delete track;
@@ -299,15 +298,12 @@ class player {
                 Serial.print(message);
                 while(1);
             }
+            setVol(volume);
 
             i2s = new AudioOutputI2S();
             i2s->SetPinout(AUDIO_BCK_PIN, AUDIO_WSEL_PIN, AUDIO_DIN_PIN);
             i2s->SetRate(SAMPLE_RATE);
             i2s->SetChannels(2);
-            if(!i2s->begin()) {
-                Serial.println("i2s failed to start");
-                while(1);
-            }
             #endif
         }
 
@@ -328,6 +324,7 @@ class player {
         void set_req(PLAYER_CMD CMD = IDLE) {
             std::lock_guard<std::mutex> guard(busMutex);
             pendingCMD = CMD;
+            if(CMD == TEST) i2s->begin();
         }
 
         void setVol(int vol) {

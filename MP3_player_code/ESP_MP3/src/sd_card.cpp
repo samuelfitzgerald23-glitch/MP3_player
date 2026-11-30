@@ -28,7 +28,7 @@ bool SD_init() {
     digitalWrite(SD_CS_PIN, HIGH);
     delay(300);                                   // let the card's supply settle
     for (int i = 0; i < 5; i++) {
-        if (sd.begin(SdSpiConfig(SD_CS_PIN, SHARED_SPI, SD_SCK_MHZ(4)))) {
+        if (sd.begin(SdSpiConfig(SD_CS_PIN, SHARED_SPI, SD_SCK_MHZ(1)))) {
             Serial.printf("SD OK on attempt %d\n", i + 1);
             return true;
         }
