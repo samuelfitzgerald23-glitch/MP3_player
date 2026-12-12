@@ -81,7 +81,7 @@ void player::stopPlaying() {
 }
 
 void player::fill_buff() {
-    if(paused) return;
+    if(paused) {writeSilence(); return;}
     #if USE_VS1053
     if (!track) return;
     while(playerReadyForData()) {

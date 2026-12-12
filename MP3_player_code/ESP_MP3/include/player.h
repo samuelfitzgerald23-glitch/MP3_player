@@ -188,6 +188,7 @@ class AudioFileSourceSdFat : public AudioFileSource {
 
 enum PLAYER_CMD {
     IDLE,
+    PAUSE,
     STOP,
     PLAY,
     TEST
@@ -262,6 +263,11 @@ class player {
             #endif
         }
 
+        void player::writeSilence() {
+            static int16_t zeros[128 * 2] = {0};
+            i2s->ConsumeSamples(zeros, 128);       // takes whatever fits; the next pass adds more
+        }
+
         void fill_buff();
         
         void stopPlaying();
@@ -318,6 +324,7 @@ class player {
         void start_req(const Tag_t& tag);
         void pause_req(bool p) {
             std::lock_guard<std::mutex> guard(busMutex);
+            pendingCMD = PAUSE;
             pendingPause = p;
         }
 

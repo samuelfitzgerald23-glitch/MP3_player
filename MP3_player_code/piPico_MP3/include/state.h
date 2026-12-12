@@ -93,6 +93,7 @@ class context {
         PlayQueue* queue() {return &queue_;}
 
         void transition_to(State *state) {
+            //model_.clearAnimations();
             if (this->state_ != nullptr)
                 delete this->state_;
             this->state_ = state;
@@ -108,6 +109,7 @@ class context {
             Serial.printf("playing: '%s'\n", tag.path);
             //format metadata to display on OLED
             formatTag(tag, model_.songInfo, sizeof(model_.songInfo));
+            //model_.songTitle.setText(model_.songInfo, millis());
             //start playing the next song
             audio_->start_req(tag);
             model_.paused = 0;
@@ -180,6 +182,7 @@ static const char* const SETTINGS_NAMES[] = {
     "Power Save",
     "Volume",
     "Repeat Playlist",
+    "Test Audio"
     //"Equaliser",
     //"Shuffle Playlist",
 };
@@ -238,20 +241,32 @@ class State_volume : public State {
     private:
         int tempVol;
     public:
-        State_volume() {
-            tempVol = context_->model().volume;
-        }
         void handle_push() override {
             context_->audio()->setVol(tempVol);
             context_->transition_to(new State_Settings);
             return;
         };
         void handle_rot(int dir) override {
-            tempVol = constrain((tempVol-dir), 0, 256);
+            tempVol = constrain((tempVol-dir), 0, MAX_VOL);
             context_->model().volume = tempVol;
         }
         void setScreen() override {
+            tempVol = context_->model().volume;
+        };
+};
+
+class State_tester : public State {
+    public:
+        void handle_push() override {
+            context_->audio()->stop_req();
+            context_->transition_to(new State_Settings);
             return;
+        };
+        void handle_rot(int dir) override {
+            return;
+        }
+        void setScreen() override {
+            context_->audio()->test_req();
         };
 };
 

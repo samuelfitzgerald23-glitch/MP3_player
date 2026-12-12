@@ -5,20 +5,23 @@
 
 volatile uint8_t dbgHead[8];
 
+#if USE_VS1053
 static bool waitDreq(uint32_t ms) {
     uint32_t t = millis();
     while (!digitalRead(AUDIO_DREQ_PIN)) if (millis() - t > ms) return false;
     return true;
 }
 
-static void resetPlayer(Adafruit_VS1053* vs) {
-    vs->softReset();
+static void resetPlayer(Adafruit_VS1053* player) {
+    player->softReset();
     waitDreq(500);
-    vs->sciWrite(0x03, 0x6000);       // SCI_CLOCKF = 3.0x multiplier
+    player->sciWrite(0x03, 0x6000);       // SCI_CLOCKF = 3.0x multiplier
     waitDreq(100);
 }
+#endif
 
 bool player::playerStart(const char* path, audio_t audio) {
+    #if USE_VS1053
     track.close();
     resetPlayer(vs);
     track = getSD()->open(path, O_RDONLY);
@@ -27,18 +30,61 @@ bool player::playerStart(const char* path, audio_t audio) {
     stopPos = skipTags(track, audio);
     paused = 0;
     return (bool)track;
+    #elif USE_TLV320DAC3100
+    cleanUpTrack();
+    track = new AudioFileSourceSdFat(path, audio);
+    if (!track->isOpen()) {
+        Serial.println("Failed to open track");
+        cleanUpTrack();
+        paused = 1;
+        return false;
+    }
+
+    switch (audio) {
+        case MP3V2:
+            decoder = new AudioGeneratorMP3();
+            break;
+        case OGG:
+            decoder = new AudioGeneratorOpus();
+            break;
+        default:
+            Serial.println("Unsupported audio format");
+            cleanUpTrack();
+            paused = 1;
+            return false;
+    }
+
+    if (!decoder->begin(track, i2s)) {
+        Serial.println("Decoder failed to start");
+        cleanUpTrack();
+        paused = 1;
+        return false;
+    }
+
+    paused = 0;
+    return 1;
+    #else
+    return 0;
+    #endif
 }
 
 void player::stopPlaying() {
     //if no track is open we are already not playing anything
+    #if USE_VS1053
     if (track) {
         track.close();
     }
+    #elif USE_TLV320DAC3100
+    if (decoder) decoder->stop();
+    cleanUpTrack();
+    #endif
 }
 
 void player::fill_buff() {
-    if (!track || paused) return;
-    while(vs->readyForData()) {
+    if(paused) {writeSilence(); return;}
+    #if USE_VS1053
+    if (!track) return;
+    while(playerReadyForData()) {
         if (bufPos >= bufLen) {
             int n = track.read(buf, sizeof(buf));
             for (int i = 0; i < 8; i++) dbgHead[i] = buf[i];
@@ -53,10 +99,19 @@ void player::fill_buff() {
             }
             bufLen = n; bufPos = 0;
         }
-        int n = min(VS1053_DATABUFFERLEN, bufLen - bufPos); // the chip takes 32-byte chunks
+        int n = min(ADUIO_BUFFER_SIZE, bufLen - bufPos); // the chip takes 32-byte chunks
         vs->playData(buf + bufPos, n);
         bufPos += n;
     }
+    #elif USE_TLV320DAC3100
+    if(decoder && decoder->isRunning()) {
+        if(!decoder->loop()) {
+            stopPlaying();
+            finished = 1;
+            return;
+        }
+    }
+    #endif
 }
 
 void player::task() {
@@ -75,8 +130,12 @@ void player::task() {
             pendingCMD = IDLE;
             active = 0;
             break;
+        case TEST:
+            sineTest();
+            break;
         default:
             fill_buff();
+
     }
 
     mutex_exit(&busMutex);
